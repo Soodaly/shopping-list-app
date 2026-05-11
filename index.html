@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>쇼핑리스트</title>
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+    min-height: 100vh;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 20px;
+  }
+
+  .container {
+    background: #fff;
+    border-radius: 16px;
+    box-shadow: 0 20px 60px rgba(0, 0, 0, 0.2);
+    width: 100%;
+    max-width: 480px;
+    padding: 32px;
+  }
+
+  h1 {
+    font-size: 28px;
+    color: #2d3748;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .subtitle {
+    color: #718096;
+    font-size: 14px;
+    margin-bottom: 24px;
+  }
+
+  .input-group {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 20px;
+  }
+
+  #item-input {
+    flex: 1;
+    padding: 12px 16px;
+    border: 2px solid #e2e8f0;
+    border-radius: 10px;
+    font-size: 15px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  #item-input:focus {
+    border-color: #667eea;
+  }
+
+  #add-btn {
+    padding: 12px 20px;
+    background: #667eea;
+    color: #fff;
+    border: none;
+    border-radius: 10px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background 0.2s, transform 0.1s;
+  }
+
+  #add-btn:hover { background: #5a67d8; }
+  #add-btn:active { transform: scale(0.96); }
+
+  .stats {
+    display: flex;
+    justify-content: space-between;
+    color: #718096;
+    font-size: 13px;
+    margin-bottom: 12px;
+    padding: 0 4px;
+  }
+
+  #list {
+    list-style: none;
+    max-height: 400px;
+    overflow-y: auto;
+  }
+
+  .empty {
+    text-align: center;
+    color: #a0aec0;
+    padding: 40px 20px;
+    font-size: 14px;
+  }
+
+  .item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 12px;
+    background: #f7fafc;
+    border-radius: 10px;
+    margin-bottom: 8px;
+    transition: background 0.2s;
+  }
+
+  .item:hover { background: #edf2f7; }
+
+  .item input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+    cursor: pointer;
+    accent-color: #667eea;
+    flex-shrink: 0;
+  }
+
+  .item .text {
+    flex: 1;
+    font-size: 15px;
+    color: #2d3748;
+    word-break: break-word;
+  }
+
+  .item.checked .text {
+    text-decoration: line-through;
+    color: #a0aec0;
+  }
+
+  .delete-btn {
+    background: transparent;
+    border: none;
+    color: #cbd5e0;
+    font-size: 20px;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 6px;
+    transition: color 0.2s, background 0.2s;
+    flex-shrink: 0;
+  }
+
+  .delete-btn:hover {
+    color: #e53e3e;
+    background: #fed7d7;
+  }
+
+  .clear-btn {
+    width: 100%;
+    margin-top: 16px;
+    padding: 10px;
+    background: #fff;
+    color: #e53e3e;
+    border: 1px solid #fed7d7;
+    border-radius: 8px;
+    font-size: 13px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .clear-btn:hover { background: #fed7d7; }
+  .clear-btn:disabled {
+    color: #cbd5e0;
+    border-color: #e2e8f0;
+    cursor: not-allowed;
+  }
+  .clear-btn:disabled:hover { background: #fff; }
+</style>
+</head>
+<body>
+  <div class="container">
+    <h1>🛒 쇼핑리스트</h1>
+    <p class="subtitle">살 것을 적고, 다 사면 체크하세요</p>
+
+    <div class="input-group">
+      <input type="text" id="item-input" placeholder="예: 우유, 빵, 계란..." maxlength="100">
+      <button id="add-btn">추가</button>
+    </div>
+
+    <div class="stats">
+      <span id="total-count">총 0개</span>
+      <span id="done-count">완료 0개</span>
+    </div>
+
+    <ul id="list"></ul>
+
+    <button class="clear-btn" id="clear-btn">완료된 항목 모두 지우기</button>
+  </div>
+
+<script>
+  const STORAGE_KEY = 'shopping-list-items';
+  const input = document.getElementById('item-input');
+  const addBtn = document.getElementById('add-btn');
+  const list = document.getElementById('list');
+  const totalCountEl = document.getElementById('total-count');
+  const doneCountEl = document.getElementById('done-count');
+  const clearBtn = document.getElementById('clear-btn');
+
+  let items = loadItems();
+
+  function loadItems() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      return raw ? JSON.parse(raw) : [];
+    } catch {
+      return [];
+    }
+  }
+
+  function saveItems() {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
+  }
+
+  function render() {
+    list.innerHTML = '';
+
+    if (items.length === 0) {
+      const empty = document.createElement('li');
+      empty.className = 'empty';
+      empty.textContent = '아직 추가된 항목이 없어요';
+      list.appendChild(empty);
+    } else {
+      items.forEach((item) => {
+        const li = document.createElement('li');
+        li.className = 'item' + (item.checked ? ' checked' : '');
+
+        const checkbox = document.createElement('input');
+        checkbox.type = 'checkbox';
+        checkbox.checked = item.checked;
+        checkbox.addEventListener('change', () => toggleItem(item.id));
+
+        const text = document.createElement('span');
+        text.className = 'text';
+        text.textContent = item.text;
+
+        const deleteBtn = document.createElement('button');
+        deleteBtn.className = 'delete-btn';
+        deleteBtn.textContent = '×';
+        deleteBtn.title = '삭제';
+        deleteBtn.addEventListener('click', () => deleteItem(item.id));
+
+        li.appendChild(checkbox);
+        li.appendChild(text);
+        li.appendChild(deleteBtn);
+        list.appendChild(li);
+      });
+    }
+
+    const doneCount = items.filter(i => i.checked).length;
+    totalCountEl.textContent = `총 ${items.length}개`;
+    doneCountEl.textContent = `완료 ${doneCount}개`;
+    clearBtn.disabled = doneCount === 0;
+  }
+
+  function addItem() {
+    const text = input.value.trim();
+    if (!text) return;
+
+    items.push({
+      id: Date.now() + Math.random(),
+      text,
+      checked: false
+    });
+    input.value = '';
+    saveItems();
+    render();
+    input.focus();
+  }
+
+  function toggleItem(id) {
+    const item = items.find(i => i.id === id);
+    if (item) {
+      item.checked = !item.checked;
+      saveItems();
+      render();
+    }
+  }
+
+  function deleteItem(id) {
+    items = items.filter(i => i.id !== id);
+    saveItems();
+    render();
+  }
+
+  function clearCompleted() {
+    items = items.filter(i => !i.checked);
+    saveItems();
+    render();
+  }
+
+  addBtn.addEventListener('click', addItem);
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') addItem();
+  });
+  clearBtn.addEventListener('click', clearCompleted);
+
+  render();
+  input.focus();
+</script>
+</body>
+</html>
